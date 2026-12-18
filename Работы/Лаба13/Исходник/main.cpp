@@ -30,7 +30,7 @@ double cheb_sum_func(double x, const std::vector<double>& c, int n) {
 }
 
 int main() {
-    double x = 0.9; 
+    double x = 0.99; 
     double exact = exact_func(x);
     double eps = 1e-2;
     
@@ -56,7 +56,7 @@ int main() {
     std::cout << "   Значение:  " << taylor_sum << "\n";
     std::cout << "   Погрешность:    " << std::abs(taylor_sum - exact) << "\n\n";
 
-    int N = 50; 
+    int N = 300; 
     std::vector<double> c(N, 0.0);
     
     for (int k = 0; k < N; k++) {

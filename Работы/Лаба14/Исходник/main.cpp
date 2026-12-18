@@ -5,6 +5,18 @@
 #include <limits>
 #include "matplot/matplot.h"
 
+template <typename T>
+void set_line_width(const T& handle, double w) {
+    if (handle) handle->line_width(w);
+}
+
+template <typename T>
+void set_line_width(const std::vector<T>& handles, double w) {
+    for (const auto& h : handles) {
+        if (h) h->line_width(w);
+    }
+}
+
 double f(double x) {
     return std::abs(std::sin(x));
 }
@@ -49,17 +61,17 @@ int main() {
     matplot::cla();
     matplot::hold(matplot::on);
 
-    matplot::plot(x_vals, y_orig, "k-")->line_width(2.0);
-    matplot::plot(x_vals, y_anal, "g--")->line_width(2.0);
+    set_line_width(matplot::plot(x_vals, y_orig, "k-"), 2.0);
+    set_line_width(matplot::plot(x_vals, y_anal, "g--"), 2.0);
 
-    matplot::xlim({-M_PI, 2 * M_PI});
-    matplot::ylim({-1.5, 1.5});
+    matplot::xlim({1e-12, 1e0});
+    matplot::ylim({1e-17, 1e0});
     matplot::title("Исходная функция y = |sin(x)| и её производная");
     matplot::xlabel("x");
     matplot::ylabel("y");
     matplot::grid(matplot::on);
     matplot::legend({"y = |sin(x)|", "Аналитическая y'(x)"});
-    
+
     matplot::save("plot1_function.png");
     std::cout << "Сохранен файл: plot1_function.png" << std::endl;
     matplot::hold(matplot::off);
@@ -67,7 +79,7 @@ int main() {
     matplot::cla();
     matplot::hold(matplot::on);
 
-    matplot::plot(x_vals, y_anal, "g-")->line_width(2.0);
+    set_line_width(matplot::plot(x_vals, y_anal, "g-"), 2.0);
     matplot::plot(x_vals, y_fwd, "r--");
     matplot::plot(x_vals, y_cen, "b--");
     matplot::plot(x_vals, y_high, "m:");
@@ -79,15 +91,15 @@ int main() {
     matplot::ylabel("y'");
     matplot::grid(matplot::on);
     matplot::legend({"Аналитическая", "Несимметричная", "Симметричная", "Высший порядок"});
-    
+
     matplot::save("plot2_numerical.png");
     std::cout << "Сохранен файл: plot2_numerical.png" << std::endl;
     matplot::hold(matplot::off);
 
     std::cout << "\nПоиск оптимального шага h (в точке x = pi/4):\n";
-    std::cout << std::setw(10) << "h" 
-              << std::setw(20) << "Err(Forward)" 
-              << std::setw(20) << "Err(Central)" 
+    std::cout << std::setw(10) << "h"
+              << std::setw(20) << "Err(Forward)"
+              << std::setw(20) << "Err(Central)"
               << std::setw(20) << "Err(High Order)" << std::endl;
     std::cout << std::string(70, '-') << std::endl;
 
@@ -102,16 +114,24 @@ int main() {
     double best_h_c = 0.0;
     double best_h_h = 0.0;
 
+    std::vector<double> h_list;
+    std::vector<double> err_f_list, err_c_list, err_h_list;
+
     for (int power = 1; power <= 12; power++) {
         double h_test = std::pow(10.0, -power);
-        
+
         double err_f = std::abs(df_forward(x_test, h_test) - exact);
         double err_c = std::abs(df_central(x_test, h_test) - exact);
         double err_h = std::abs(df_high_order(x_test, h_test) - exact);
 
-        std::cout << std::setw(10) << h_test 
-                  << std::setw(20) << err_f 
-                  << std::setw(20) << err_c 
+        h_list.push_back(h_test);
+        err_f_list.push_back(err_f);
+        err_c_list.push_back(err_c);
+        err_h_list.push_back(err_h);
+
+        std::cout << std::setw(10) << h_test
+                  << std::setw(20) << err_f
+                  << std::setw(20) << err_c
                   << std::setw(20) << err_h << std::endl;
 
         if (err_f < min_err_f) {
@@ -130,15 +150,51 @@ int main() {
 
     std::cout << std::string(70, '-') << std::endl;
     std::cout << std::scientific << std::setprecision(2);
-    
-    std::cout << "Оптимальный шаг для Несимметричной схемы: h = " << best_h_f 
+
+    std::cout << "Оптимальный шаг для Несимметричной схемы: h = " << best_h_f
               << " (min error = " << min_err_f << ")" << std::endl;
-              
-    std::cout << "Оптимальный шаг для Симметричной схемы:    h = " << best_h_c 
+
+    std::cout << "Оптимальный шаг для Симметричной схемы:    h = " << best_h_c
               << " (min error = " << min_err_c << ")" << std::endl;
-              
-    std::cout << "Оптимальный шаг для Схемы высшего порядка: h = " << best_h_h 
+
+    std::cout << "Оптимальный шаг для Схемы высшего порядка: h = " << best_h_h
               << " (min error = " << min_err_h << ")" << std::endl;
+
+    std::vector<double> h_plot(h_list.rbegin(), h_list.rend());
+    std::vector<double> ef_plot(err_f_list.rbegin(), err_f_list.rend());
+    std::vector<double> ec_plot(err_c_list.rbegin(), err_c_list.rend());
+    std::vector<double> eh_plot(err_h_list.rbegin(), err_h_list.rend());
+
+    const double tiny = 1e-18;
+    for (double& v : ef_plot) if (v <= 0) v = tiny;
+    for (double& v : ec_plot) if (v <= 0) v = tiny;
+    for (double& v : eh_plot) if (v <= 0) v = tiny;
+
+    matplot::cla();
+    matplot::hold(matplot::on);
+
+    auto lf = matplot::loglog(h_plot, ef_plot, "r-o");
+    set_line_width(lf, 1.5);
+
+    auto lc = matplot::loglog(h_plot, ec_plot, "b-s");
+    set_line_width(lc, 1.5);
+
+    auto lh = matplot::loglog(h_plot, eh_plot, "m-^");
+    set_line_width(lh, 1.5);
+
+    matplot::title("Зависимость ошибки от шага h (x = pi/4)");
+    matplot::xlabel("h (шаг)");
+    matplot::ylabel("Абсолютная ошибка");
+    matplot::grid(matplot::on);
+    matplot::legend({
+        "Несимметричная O(h)",
+        "Симметричная O(h^2)",
+        "Высший порядок O(h^4)"
+    });
+
+    matplot::save("plot3_error_vs_h_old.png");
+    std::cout << "Сохранен файл: plot3_error_vs_h.png" << std::endl;
+    matplot::hold(matplot::off);
 
     return 0;
 }
